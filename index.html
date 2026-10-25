@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="app-version" content="v2.10">
+<meta name="app-version" content="v2.11">
 <script>
 // Safari 缓存自检：用带时间戳的请求拉取线上最新版本号，若与当前页面版本不一致，自动跳转新版（绕过缓存）
 (async function checkAppUpdate(){
@@ -175,6 +175,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
       <span data-page-node-id="OFTkSiwcC3qg3AAAeHfBWX">喻慕左</span>
       <span class="grade-badge" id="gradeBadge" onclick="toggleGradeSelect()" data-page-node-id="blKbDPzH94Qwi70QBDptca">一年级</span>
       <span data-page-node-id="dEuNIkAhTdgsRJ7HtcR0St">的学习能量站</span>
+      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.11</span>
     </div>
     <div class="grade-select-wrap" id="gradeSelectWrap" data-page-node-id="szXld3B7bz1hVtvRN28rAM">
       <select id="gradeSelect" data-page-node-id="Epj6tsJNEyCEE8iqIfyvYd">
@@ -5134,9 +5135,12 @@ function renderPoemsPage(){
   });
   const pct=totalAll>0?Math.round(doneAll/totalAll*100):0;
   const white=state.whiteGems||0;
+  const doneTaskCount=Object.keys(state.completedTasks||{}).length;
+  const checkinCount=(state.checkinHistory||[]).length;
   progress.innerHTML=`<div class="poems-overview">
     <div style="font-size:16px;font-weight:700;">📜 背诗词成果展示</div>
     <div style="font-size:13px;color:#666;margin-top:4px;">共会背 <strong style="color:#2E7D32;">${doneAll}/${totalAll}</strong> 首（${pct}%），累计获得白宝石 <strong style="color:#2E7D32;">${white}</strong> 颗（1颗=100积分）。<b>点击诗词名可展开全文和释义复习</b>；若某首实际不会背，点右侧 🗑 删除。</div>
+    <div style="font-size:11px;color:#999;margin-top:6px;">💾 数据记录核对：已完成任务 <b>${doneTaskCount}</b> 个 · 打卡 <b>${checkinCount}</b> 天 · 已背诗词 <b>${doneAll}</b> 首 · 上次保存：${state._lastSavedAt||'—'}</div>
     <div class="progress-bar-track" style="margin-top:10px;"><div class="progress-bar-fill" style="width:${pct}%;background:#43A047;">${pct>10?pct+'%':''}</div></div>
   </div>`;
   // 三个阶段卡片
@@ -5153,9 +5157,14 @@ function renderPoemsPage(){
     }else{
       stage.poems.forEach((poem,i)=>{
         if(state.completedPoems[st+'_'+i]){
+          const poemDoneDate=state.taskCompletionDates['poem_'+st+'_'+i]||'';
+          const poemDateHtml=poemDoneDate
+            ?`<span style="font-size:11px;color:#558B2F;background:#F1F8E9;border:1px solid #C5E1A5;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;" title="背诵完成日期">📅 ${poemDoneDate}</span>`
+            :`<span style="font-size:11px;color:#aaa;background:#F5F5F5;border:1px solid #E0E0E0;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;" title="这首诗背完时还未加入日期记录功能，故无日期">日期未记录</span>`;
           html+=`<div class="task-item done poem-review-item">
             <div class="task-checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
             <div class="task-name" style="cursor:pointer;" onclick="togglePoemDetail('_r${st}_${i}')" title="点击展开全文和释义复习">${poem}</div>
+            ${poemDateHtml}
             <button class="poem-del-btn" onclick="deletePoem(${st},${i})" title="删除这首（不算会背）">🗑</button>
           </div>${renderPoemDetail(poem,'_r'+st+'_'+i,true)}`;
         }
