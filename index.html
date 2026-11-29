@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="app-version" content="v2.13">
+<meta name="app-version" content="v2.14">
 <script>
 // Safari 缓存自检：用带时间戳的请求拉取线上最新版本号，若与当前页面版本不一致，自动跳转新版（绕过缓存）
 (async function checkAppUpdate(){
@@ -145,6 +145,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .poem-img-wrap{margin-bottom:10px;border-radius:12px;overflow:hidden;border:1px solid #e0e0e0;background:#fafafa;}
 .poem-img-wrap img{display:block;width:100%;height:auto;}
 .poem-img-credit{font-size:10px;color:#bbb;padding:4px 8px;background:#fafafa;border-top:1px solid #eee;}
+.poem-thumb{width:44px;height:62px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid #e0e0e0;flex-shrink:0;cursor:pointer;}
+.poem-art-badge{font-size:11px;background:#FFF3E0;color:#E65100;border:1px solid #FFCC80;border-radius:10px;padding:2px 8px;white-space:nowrap;}
 /* 诗词搜索（v2.10） */
 .poem-search{margin:8px 0 2px;position:relative;}
 .poem-search input{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #c5e1a5;border-radius:8px;font-size:13px;outline:none;background:#fff;color:#333;}
@@ -179,7 +181,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
       <span data-page-node-id="OFTkSiwcC3qg3AAAeHfBWX">喻慕左</span>
       <span class="grade-badge" id="gradeBadge" onclick="toggleGradeSelect()" data-page-node-id="blKbDPzH94Qwi70QBDptca">一年级</span>
       <span data-page-node-id="dEuNIkAhTdgsRJ7HtcR0St">的学习能量站</span>
-      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.13</span>
+      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.14</span>
     </div>
     <div class="grade-select-wrap" id="gradeSelectWrap" data-page-node-id="szXld3B7bz1hVtvRN28rAM">
       <select id="gradeSelect" data-page-node-id="Epj6tsJNEyCEE8iqIfyvYd">
@@ -5051,7 +5053,7 @@ function renderRecommendations(){
     const div=document.createElement('div');
     div.className='recommend-task poem';
     div.innerHTML=`
-      <div class="rec-subject" style="color:#2E7D32;display:flex;align-items:center;gap:6px;">📜 背诗词 · ${poem.stageName}<span class="poem-refresh-btn" onclick="event.stopPropagation();refreshPoem()" title="换一首诗词">🔄</span></div>
+      <div class="rec-subject" style="color:#2E7D32;display:flex;align-items:center;gap:6px;">📜 背诗词 · ${poem.stageName}${POEM_IMAGES[poem.poem]?'<span class="poem-art-badge" title="这首诗有水墨配图，点「展开全文/释义」可查看">🎨 有配图</span>':''}<span class="poem-refresh-btn" onclick="event.stopPropagation();refreshPoem()" title="换一首诗词">🔄</span></div>
       <div class="rec-name">${poem.poem}</div>
       <div class="poem-search" onclick="event.stopPropagation();">
         <input id="poemSearchInput" type="text" placeholder="🔍 搜索诗人或诗名，选一首来背" oninput="renderPoemSearch(this.value)" autocomplete="off">
@@ -5218,6 +5220,7 @@ function renderPoemsPage(){
             :`<span style="font-size:11px;color:#aaa;background:#F5F5F5;border:1px solid #E0E0E0;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;" title="这首诗背完时还未加入日期记录功能，故无日期">日期未记录</span>`;
           html+=`<div class="task-item done poem-review-item">
             <div class="task-checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+            ${POEM_IMAGES[poem]?`<img class="poem-thumb" src="${POEM_IMG_BASE}${POEM_IMAGES[poem]}" loading="lazy" onclick="event.stopPropagation();togglePoemDetail('_r${st}_${i}')" title="点击查看配图和全文">`:''}
             <div class="task-name" style="cursor:pointer;" onclick="togglePoemDetail('_r${st}_${i}')" title="点击展开全文和释义复习">${poem}</div>
             ${poemDateHtml}
             <button class="poem-del-btn" onclick="deletePoem(${st},${i})" title="删除这首（不算会背）">🗑</button>
