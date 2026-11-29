@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="app-version" content="v2.12">
+<meta name="app-version" content="v2.13">
 <script>
 // Safari 缓存自检：用带时间戳的请求拉取线上最新版本号，若与当前页面版本不一致，自动跳转新版（绕过缓存）
 (async function checkAppUpdate(){
@@ -141,6 +141,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .poem-detail-text{font-size:15px;line-height:1.9;color:#33691e;font-weight:500;}
 .poem-detail-mean{font-size:13px;line-height:1.7;color:#556b2f;margin-top:8px;padding-top:8px;border-top:1px dashed #c5e1a5;}
 .poem-detail-missing{font-size:12px;color:#999;margin-top:6px;}
+/* 诗词配图（v2.13，来源：观物书房《唐诗三百首》知识卡片） */
+.poem-img-wrap{margin-bottom:10px;border-radius:12px;overflow:hidden;border:1px solid #e0e0e0;background:#fafafa;}
+.poem-img-wrap img{display:block;width:100%;height:auto;}
+.poem-img-credit{font-size:10px;color:#bbb;padding:4px 8px;background:#fafafa;border-top:1px solid #eee;}
 /* 诗词搜索（v2.10） */
 .poem-search{margin:8px 0 2px;position:relative;}
 .poem-search input{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #c5e1a5;border-radius:8px;font-size:13px;outline:none;background:#fff;color:#333;}
@@ -175,7 +179,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
       <span data-page-node-id="OFTkSiwcC3qg3AAAeHfBWX">喻慕左</span>
       <span class="grade-badge" id="gradeBadge" onclick="toggleGradeSelect()" data-page-node-id="blKbDPzH94Qwi70QBDptca">一年级</span>
       <span data-page-node-id="dEuNIkAhTdgsRJ7HtcR0St">的学习能量站</span>
-      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.12</span>
+      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.13</span>
     </div>
     <div class="grade-select-wrap" id="gradeSelectWrap" data-page-node-id="szXld3B7bz1hVtvRN28rAM">
       <select id="gradeSelect" data-page-node-id="Epj6tsJNEyCEE8iqIfyvYd">
@@ -429,15 +433,66 @@ const POEM_DETAILS={
 '《嫦娥》李商隐':{t:'云母屏风烛影深，长河渐落晓星沉。嫦娥应悔偷灵药，碧海青天夜夜心。',m:'云母屏风上映着深深的烛影，银河渐渐西斜，晨星慢慢下沉。嫦娥应该后悔偷吃了不死灵药吧，如今只能夜夜对着碧海一样的青天，独自寂寞。'},
 };
 
+const POEM_IMAGES={
+  '《登鹳雀楼》王之涣':'images/0_7.jpg',
+  '《凉州词·黄河远上白云间》王之涣':'images/0_8.jpg',
+  '《春晓》孟浩然':'images/0_9.jpg',
+  '《凉州词·葡萄美酒夜光杯》王翰':'images/0_10.jpg',
+  '《出塞》王昌龄':'images/0_11.jpg',
+  '《芙蓉楼送辛渐》王昌龄':'images/0_12.jpg',
+  '《鹿柴》王维':'images/0_13.jpg',
+  '《送元二使安西》王维':'images/0_14.jpg',
+  '《九月九日忆山东兄弟》王维':'images/0_15.jpg',
+  '《静夜思》李白':'images/0_16.jpg',
+  '《望庐山瀑布》李白':'images/0_18.jpg',
+  '《赠汪伦》李白':'images/0_19.jpg',
+  '《黄鹤楼送孟浩然之广陵》李白':'images/0_20.jpg',
+  '《早发白帝城》李白':'images/0_21.jpg',
+  '《望天门山》李白':'images/0_22.jpg',
+  '《绝句·两个黄鹂鸣翠柳》杜甫':'images/0_24.jpg',
+  '《江雪》柳宗元':'images/0_27.jpg',
+  '《寻隐者不遇》贾岛':'images/0_28.jpg',
+  '《枫桥夜泊》张继':'images/0_29.jpg',
+  '《塞下曲·月黑雁飞高》卢纶':'images/0_31.jpg',
+  '《赋得古原草送别》白居易':'images/0_34.jpg',
+  '《独坐敬亭山》李白':'images/0_60.jpg',
+  '《宿建德江》孟浩然':'images/0_61.jpg',
+  '《清明》杜牧':'images/0_67.jpg',
+  '《嫦娥》李商隐':'images/0_76.jpg',
+  '《次北固山下》王湾':'images/1_4.jpg',
+  '《行路难》李白':'images/1_6.jpg',
+  '《渡荆门送别》李白':'images/1_7.jpg',
+  '《送杜少府之任蜀州》王勃':'images/1_9.jpg',
+  '《登幽州台歌》陈子昂':'images/1_10.jpg',
+  '《望岳》杜甫':'images/1_11.jpg',
+  '《春望》杜甫':'images/1_12.jpg',
+  '《白雪歌送武判官归京》岑参':'images/1_14.jpg',
+  '《赤壁》杜牧':'images/1_18.jpg',
+  '《泊秦淮》杜牧':'images/1_19.jpg',
+  '《夜雨寄北》李商隐':'images/1_20.jpg',
+  '《无题》李商隐':'images/1_21.jpg',
+  '《蜀道难》李白':'images/2_6.jpg',
+  '《登高》杜甫':'images/2_7.jpg',
+  '《锦瑟》李商隐':'images/2_9.jpg',
+  '《将进酒》李白':'images/2_23.jpg',
+  '《梦游天姥吟留别》李白':'images/2_24.jpg'
+};
+
+// 本地文件打开时用相对子目录，线上(GitHub Pages)用 images/
+const POEM_IMG_BASE=(location.protocol==='file:')?'学习能量站站点/':'';
+
 // 诗词全文+释义面板（插入推荐任务卡片内；点击面板不会误触发"完成背诵"）
 // suffix：DOM id 后缀（推荐卡片用默认''；成果页复习用 '_r{stage}_{idx}'）；startHidden：默认是否收起
 function renderPoemDetail(poemKey,suffix='',startHidden=false){
   const d=POEM_DETAILS[poemKey];
   if(!d) return '<div class="poem-detail-missing" onclick="event.stopPropagation();">📖 全文请对照课本朗读</div>';
   const textHtml=(d.t||'').replace(/([，。？！；：])/g,'$1<br>');
+  const imgFile=POEM_IMAGES[poemKey];
+  const imgHtml=imgFile?`<div class="poem-img-wrap" onclick="event.stopPropagation();"><img src="${POEM_IMG_BASE}${imgFile}" loading="lazy" alt="${poemKey} 配图"><div class="poem-img-credit">🎨 配图：观物书房《唐诗三百首》知识卡片</div></div>`:'';
   return `
     <div class="poem-detail-toggle" id="poemDetailToggle${suffix}" onclick="event.stopPropagation();togglePoemDetail('${suffix}')">📖 ${startHidden?'展开全文/释义':'收起全文/释义'}</div>
     <div class="poem-detail${startHidden?' hidden':''}" id="poemDetailBody${suffix}" onclick="event.stopPropagation();">
+      ${imgHtml}
       <div class="poem-detail-text">${textHtml}</div>
       <div class="poem-detail-mean">💡 <b>释义：</b>${d.m||''}</div>
     </div>
