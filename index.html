@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="app-version" content="v2.16">
+<meta name="app-version" content="v2.17">
 <script>
 // Safari 缓存自检：用带时间戳的请求拉取线上最新版本号，若与当前页面版本不一致，自动跳转新版（绕过缓存）
 (async function checkAppUpdate(){
@@ -97,6 +97,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .poem-refresh-btn:hover{background:#43A047;color:#fff;}
 .poem-del-btn{border:none;background:none;font-size:15px;cursor:pointer;opacity:.55;padding:2px 6px;border-radius:6px;transition:.2s;flex-shrink:0;}
 .poem-del-btn:hover{opacity:1;background:#fdecea;}
+.poem-review-btn{border:none;background:#E3F2FD;color:#1565C0;font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;cursor:pointer;flex-shrink:0;white-space:nowrap;transition:.2s;}
+.poem-review-btn:hover{background:#BBDEFB;}
+.poem-review-btn.done{background:#F1F8E9;color:#9E9E9E;}
+.poem-rev-bar{margin-top:14px;text-align:center;}
+.poem-rev-confirm{border:none;background:#43A047;color:#fff;font-size:14px;font-weight:600;padding:10px 22px;border-radius:22px;cursor:pointer;box-shadow:0 2px 8px rgba(67,160,71,.3);transition:.2s;}
+.poem-rev-confirm:hover{background:#388E3C;}
+.poem-rev-done{font-size:12px;color:#999;}
 .poems-overview{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);}
 /* Progress bars */
 .progress-section{margin-bottom:20px;}
@@ -181,7 +188,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
       <span data-page-node-id="OFTkSiwcC3qg3AAAeHfBWX">喻慕左</span>
       <span class="grade-badge" id="gradeBadge" onclick="toggleGradeSelect()" data-page-node-id="blKbDPzH94Qwi70QBDptca">一年级</span>
       <span data-page-node-id="dEuNIkAhTdgsRJ7HtcR0St">的学习能量站</span>
-      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.16</span>
+      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.17</span>
     </div>
     <div class="grade-select-wrap" id="gradeSelectWrap" data-page-node-id="szXld3B7bz1hVtvRN28rAM">
       <select id="gradeSelect" data-page-node-id="Epj6tsJNEyCEE8iqIfyvYd">
@@ -498,10 +505,19 @@ function renderPoemDetail(poemKey,suffix='',startHidden=false){
   const bodyInner=isRich
     ? imgHtml
     : `${imgHtml}<div class="poem-detail-text">${textHtml}</div><div class="poem-detail-mean">💡 <b>释义：</b>${d.m||''}</div>`;
+  // 成果页复习面板：底部显示「复习成功」确认按钮（推荐卡片不显示）
+  let revBar='';
+  if(suffix&&suffix.indexOf('_r')===0){
+    const parts=suffix.slice(2).split('_');
+    revBar=reviewDoneToday(parts[0],parts[1])
+      ?'<div class="poem-rev-bar"><span class="poem-rev-done">✅ 今日已复习过这首啦，明天再来巩固吧</span></div>'
+      :`<div class="poem-rev-bar"><button class="poem-rev-confirm" onclick="event.stopPropagation();reviewPoem(${parts[0]},${parts[1]})">✅ 我背出来了 · 复习成功 +20积分</button></div>`;
+  }
   return `
     <div class="poem-detail-toggle" id="poemDetailToggle${suffix}" onclick="event.stopPropagation();togglePoemDetail('${suffix}')">📖 ${startHidden?'展开全文/释义':'收起全文/释义'}</div>
     <div class="poem-detail${startHidden?' hidden':''}" id="poemDetailBody${suffix}" onclick="event.stopPropagation();">
       ${bodyInner}
+      ${revBar}
     </div>
   `;
 }
@@ -4388,6 +4404,7 @@ let state={
   householdWeekSeed:0, // week identifier
   householdRefreshCount:0, // 更换推荐任务的次数
   completedPoems:{}, // {'stage_idx': true} 已背诗词
+  poemReviews:{}, // {'stage_idx': {count,lastDate}} 诗词复习记录（每天每首限一次，+20积分）
   whiteGems:0, // 实际发放的白宝石数量
   weeklyGemRedeemed:null, // 本周打卡连胜兑换白宝石的周种子
   currentPoemKey:null, // 当前待背诗词 key（'stage_idx'）
@@ -4810,12 +4827,33 @@ function deletePoem(stage,idx){
   if(!state.completedPoems[key]) return;
   delete state.completedPoems[key];
   delete state.taskCompletionDates['poem_'+stage+'_'+idx];
+  if(state.poemReviews) delete state.poemReviews[key];
   // 同步扣除奖励：完成时 +1白宝石，删除时 -1白宝石（不低于0）；白宝石折合积分随颗数自动减少
   state.whiteGems=Math.max(0,(state.whiteGems||0)-1);
   if(state.currentPoemKey===key) state.currentPoemKey=null;
   saveState();
   renderAll();
   showToast('🗑 已删除《'+POEM_STAGES[stage].poems[idx].slice(0,POEM_STAGES[stage].poems[idx].indexOf('》')+1)+'》（白宝石-1，折合积分-100）');
+}
+
+// 复习已背诗词：每天每首限一次，复习成功 +20积分（诗类积分不计入经验值）
+function reviewDoneToday(stage,idx){
+  const r=(state.poemReviews||{})[stage+'_'+idx];
+  return !!r&&r.lastDate===new Date().toISOString().split('T')[0];
+}
+function reviewPoem(stage,idx){
+  const key=stage+'_'+idx;
+  if(!state.completedPoems[key]) return;
+  if(reviewDoneToday(stage,idx)){showToast('今天已经复习过这首啦，明天再来吧！😊');return;}
+  state.poemReviews=state.poemReviews||{};
+  const r=state.poemReviews[key]||{count:0,lastDate:''};
+  r.count=(r.count||0)+1;
+  r.lastDate=new Date().toISOString().split('T')[0];
+  state.poemReviews[key]=r;
+  state.points=(state.points||0)+20;
+  saveState();
+  renderAll();
+  showToast('🔄 复习成功！+20积分（这首已累计复习'+r.count+'次）');
 }
 
 // Count today's completed tasks
@@ -5199,10 +5237,13 @@ function renderPoemsPage(){
   const white=state.whiteGems||0;
   const doneTaskCount=Object.keys(state.completedTasks||{}).length;
   const checkinCount=(state.checkinHistory||[]).length;
+  const todayStr=new Date().toISOString().split('T')[0];
+  let revToday=0,revTotal=0;
+  for(const k in (state.poemReviews||{})){revTotal+=(state.poemReviews[k].count||0);if(state.poemReviews[k].lastDate===todayStr)revToday++;}
   progress.innerHTML=`<div class="poems-overview">
     <div style="font-size:16px;font-weight:700;">📜 背诗词成果展示</div>
-    <div style="font-size:13px;color:#666;margin-top:4px;">共会背 <strong style="color:#2E7D32;">${doneAll}/${totalAll}</strong> 首（${pct}%），累计获得白宝石 <strong style="color:#2E7D32;">${white}</strong> 颗（1颗=100积分）。<b>点击诗词名可展开全文和释义复习</b>；若某首实际不会背，点右侧 🗑 删除。</div>
-    <div style="font-size:11px;color:#999;margin-top:6px;">💾 数据记录核对：已完成任务 <b>${doneTaskCount}</b> 个 · 打卡 <b>${checkinCount}</b> 天 · 已背诗词 <b>${doneAll}</b> 首 · 上次保存：${state._lastSavedAt||'—'}</div>
+    <div style="font-size:13px;color:#666;margin-top:4px;">共会背 <strong style="color:#2E7D32;">${doneAll}/${totalAll}</strong> 首（${pct}%），累计获得白宝石 <strong style="color:#2E7D32;">${white}</strong> 颗（1颗=100积分）。<b>点「🔄 复习」背出这首可得 20 积分</b>（每天每首限1次）；若某首实际不会背，点右侧 🗑 删除。</div>
+    <div style="font-size:11px;color:#999;margin-top:6px;">💾 已完成任务 <b>${doneTaskCount}</b> 个 · 打卡 <b>${checkinCount}</b> 天 · 已背诗词 <b>${doneAll}</b> 首 · 今日复习 <b>${revToday}</b> 首（累计 <b>${revTotal}</b> 次） · 上次保存：${state._lastSavedAt||'—'}</div>
     <div class="progress-bar-track" style="margin-top:10px;"><div class="progress-bar-fill" style="width:${pct}%;background:#43A047;">${pct>10?pct+'%':''}</div></div>
   </div>`;
   // 三个阶段卡片
@@ -5223,11 +5264,14 @@ function renderPoemsPage(){
           const poemDateHtml=poemDoneDate
             ?`<span style="font-size:11px;color:#558B2F;background:#F1F8E9;border:1px solid #C5E1A5;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;" title="背诵完成日期">📅 ${poemDoneDate}</span>`
             :`<span style="font-size:11px;color:#aaa;background:#F5F5F5;border:1px solid #E0E0E0;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;" title="这首诗背完时还未加入日期记录功能，故无日期">日期未记录</span>`;
+          const revCount=((state.poemReviews||{})[st+'_'+i]||{}).count||0;
+          const rToday=reviewDoneToday(st,i);
           html+=`<div class="task-item done poem-review-item">
             <div class="task-checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
             ${POEM_IMAGES[poem]?`<img class="poem-thumb" src="${POEM_IMG_BASE}${POEM_IMAGES[poem]}" loading="lazy" onclick="event.stopPropagation();togglePoemDetail('_r${st}_${i}')" title="点击查看配图和全文">`:''}
             <div class="task-name" style="cursor:pointer;" onclick="togglePoemDetail('_r${st}_${i}')" title="点击展开全文和释义复习">${poem}</div>
             ${poemDateHtml}
+            <button class="poem-review-btn${rToday?' done':''}" onclick="event.stopPropagation();togglePoemDetail('_r${st}_${i}')" title="复习这首诗：展开全文背出来，再点「复习成功」得20积分（每天每首限1次）${revCount?'，已累计复习'+revCount+'次':''}">🔄 ${rToday?'已复习':'复习'}</button>
             <button class="poem-del-btn" onclick="deletePoem(${st},${i})" title="删除这首（不算会背）">🗑</button>
           </div>${renderPoemDetail(poem,'_r'+st+'_'+i,true)}`;
         }
