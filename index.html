@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="app-version" content="v2.17">
+<meta name="app-version" content="v2.18">
 <script>
 // Safari 缓存自检：用带时间戳的请求拉取线上最新版本号，若与当前页面版本不一致，自动跳转新版（绕过缓存）
 (async function checkAppUpdate(){
@@ -104,6 +104,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .poem-rev-confirm{border:none;background:#43A047;color:#fff;font-size:14px;font-weight:600;padding:10px 22px;border-radius:22px;cursor:pointer;box-shadow:0 2px 8px rgba(67,160,71,.3);transition:.2s;}
 .poem-rev-confirm:hover{background:#388E3C;}
 .poem-rev-done{font-size:12px;color:#999;}
+.ebbinghaus-banner{width:100%;flex-basis:100%;background:#FFF3E0;border:1px dashed #FF9800;border-radius:10px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#E65100;font-weight:600;}
+.eb-go-btn{border:none;background:#FF9800;color:#fff;font-size:12px;font-weight:600;padding:6px 14px;border-radius:16px;cursor:pointer;flex-shrink:0;transition:.2s;}
+.eb-go-btn:hover{background:#F57C00;}
+.poem-due-badge{font-size:11px;color:#E65100;background:#FFF3E0;border:1px solid #FFCC80;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;font-weight:600;}
+.poem-review-item.due{background:#FFFDE7;}
 .poems-overview{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);}
 /* Progress bars */
 .progress-section{margin-bottom:20px;}
@@ -188,7 +193,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
       <span data-page-node-id="OFTkSiwcC3qg3AAAeHfBWX">喻慕左</span>
       <span class="grade-badge" id="gradeBadge" onclick="toggleGradeSelect()" data-page-node-id="blKbDPzH94Qwi70QBDptca">一年级</span>
       <span data-page-node-id="dEuNIkAhTdgsRJ7HtcR0St">的学习能量站</span>
-      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.17</span>
+      <span style="font-size:11px;font-weight:400;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:12px;cursor:default;" title="页面版本号：每次打开页面核对此标记，即可确认加载的是最新版">v2.18</span>
     </div>
     <div class="grade-select-wrap" id="gradeSelectWrap" data-page-node-id="szXld3B7bz1hVtvRN28rAM">
       <select id="gradeSelect" data-page-node-id="Epj6tsJNEyCEE8iqIfyvYd">
@@ -4837,6 +4842,26 @@ function deletePoem(stage,idx){
 }
 
 // 复习已背诗词：每天每首限一次，复习成功 +20积分（诗类积分不计入经验值）
+const EB_INTERVALS=[1,2,4,7,15,30]; // 艾宾浩斯复习间隔（天）：距背诵日 1/2/4/7/15/30 天各复习一次
+function getPoemDueInfo(st,i){
+  const learnDate=state.taskCompletionDates['poem_'+st+'_'+i];
+  if(!state.completedPoems[st+'_'+i]||!learnDate) return null;
+  const count=((state.poemReviews||{})[st+'_'+i]||{}).count||0;
+  if(count>=EB_INTERVALS.length) return null; // 走完 30 天周期，毕业
+  const learn=new Date(learnDate+'T00:00:00');
+  const due=new Date(learn.getTime()+EB_INTERVALS[count]*86400000);
+  const today=new Date(new Date().toISOString().split('T')[0]+'T00:00:00');
+  const overdue=Math.floor((today-due)/86400000); // >=0 表示已到期
+  return {st,i,count,due:due.toISOString().split('T')[0],overdue};
+}
+function getDuePoems(){
+  const res=[];
+  POEM_STAGES.forEach((stage,st)=>stage.poems.forEach((_,i)=>{
+    const d=getPoemDueInfo(st,i);
+    if(d&&d.overdue>=0) res.push(d);
+  }));
+  return res.sort((a,b)=>b.overdue-a.overdue); // 超期最久的排最前
+}
 function reviewDoneToday(stage,idx){
   const r=(state.poemReviews||{})[stage+'_'+idx];
   return !!r&&r.lastDate===new Date().toISOString().split('T')[0];
@@ -4854,6 +4879,20 @@ function reviewPoem(stage,idx){
   saveState();
   renderAll();
   showToast('🔄 复习成功！+20积分（这首已累计复习'+r.count+'次）');
+}
+
+// 从首页提醒横幅跳到成果页复习：自动展开超期最久的那首
+function gotoPoemReview(){
+  state.view='poems';
+  saveState();
+  renderAll();
+  const due=getDuePoems();
+  if(due.length>0){
+    const d=due[0];
+    const body=document.getElementById('poemDetailBody_r'+d.st+'_'+d.i);
+    if(body) body.classList.remove('hidden');
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
 }
 
 // Count today's completed tasks
@@ -5088,6 +5127,16 @@ function renderRecommendations(){
 
   document.getElementById('weekLabel').textContent=`（第${weekNum}周）`;
 
+  // 艾宾浩斯提醒横幅：有到期该复习的诗词时，最前面推送提示
+  const duePoems=getDuePoems();
+  if(duePoems.length>0){
+    const first=duePoems[0];
+    const div=document.createElement('div');
+    div.className='ebbinghaus-banner';
+    div.innerHTML=`<span>🔔 遗忘曲线提醒：今天该复习 <b>${duePoems.length}</b> 首诗词${first.overdue>0?`（最早已超期 ${first.overdue} 天）`:''}</span><button class="eb-go-btn" onclick="gotoPoemReview()">📚 去复习</button>`;
+    container.appendChild(div);
+  }
+
   // 背诗词任务卡片：单击=完成背诵；右上角刷新按钮=换一首
   const poem=getCurrentPoem();
   if(poem){
@@ -5240,9 +5289,10 @@ function renderPoemsPage(){
   const todayStr=new Date().toISOString().split('T')[0];
   let revToday=0,revTotal=0;
   for(const k in (state.poemReviews||{})){revTotal+=(state.poemReviews[k].count||0);if(state.poemReviews[k].lastDate===todayStr)revToday++;}
+  const dueCount=getDuePoems().length;
   progress.innerHTML=`<div class="poems-overview">
-    <div style="font-size:16px;font-weight:700;">📜 背诗词成果展示</div>
-    <div style="font-size:13px;color:#666;margin-top:4px;">共会背 <strong style="color:#2E7D32;">${doneAll}/${totalAll}</strong> 首（${pct}%），累计获得白宝石 <strong style="color:#2E7D32;">${white}</strong> 颗（1颗=100积分）。<b>点「🔄 复习」背出这首可得 20 积分</b>（每天每首限1次）；若某首实际不会背，点右侧 🗑 删除。</div>
+    <div style="font-size:16px;font-weight:700;">📜 背诗词成果展示${dueCount>0?` <span style="font-size:12px;color:#E65100;background:#FFF3E0;border:1px solid #FFCC80;border-radius:10px;padding:2px 10px;font-weight:600;">🔔 今日该复习 ${dueCount} 首</span>`:''}</div>
+    <div style="font-size:13px;color:#666;margin-top:4px;">共会背 <strong style="color:#2E7D32;">${doneAll}/${totalAll}</strong> 首（${pct}%），累计获得白宝石 <strong style="color:#2E7D32;">${white}</strong> 颗（1颗=100积分）。<b>点「🔄 复习」背出这首可得 20 积分</b>（每天每首限1次，按遗忘曲线 1/2/4/7/15/30 天提醒）；若某首实际不会背，点右侧 🗑 删除。</div>
     <div style="font-size:11px;color:#999;margin-top:6px;">💾 已完成任务 <b>${doneTaskCount}</b> 个 · 打卡 <b>${checkinCount}</b> 天 · 已背诗词 <b>${doneAll}</b> 首 · 今日复习 <b>${revToday}</b> 首（累计 <b>${revTotal}</b> 次） · 上次保存：${state._lastSavedAt||'—'}</div>
     <div class="progress-bar-track" style="margin-top:10px;"><div class="progress-bar-fill" style="width:${pct}%;background:#43A047;">${pct>10?pct+'%':''}</div></div>
   </div>`;
@@ -5258,23 +5308,32 @@ function renderPoemsPage(){
     if(doneInStage===0){
       html+='<div style="color:#bbb;font-size:13px;padding:8px;">还没有会背的诗词，先去本周推荐里背一首吧！</div>';
     }else{
-      stage.poems.forEach((poem,i)=>{
-        if(state.completedPoems[st+'_'+i]){
+      // 到期该复习的排最前（超期最久的最前），其余按原顺序
+      const items=[];
+      stage.poems.forEach((poem,i)=>{ if(state.completedPoems[st+'_'+i]) items.push({poem,i,due:getPoemDueInfo(st,i)}); });
+      items.sort((a,b)=>{
+        const ao=(a.due&&a.due.overdue>=0)?a.due.overdue:-1;
+        const bo=(b.due&&b.due.overdue>=0)?b.due.overdue:-1;
+        if(ao!==bo) return bo-ao;
+        return a.i-b.i;
+      });
+      items.forEach(({poem,i,due})=>{
           const poemDoneDate=state.taskCompletionDates['poem_'+st+'_'+i]||'';
           const poemDateHtml=poemDoneDate
             ?`<span style="font-size:11px;color:#558B2F;background:#F1F8E9;border:1px solid #C5E1A5;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;" title="背诵完成日期">📅 ${poemDoneDate}</span>`
             :`<span style="font-size:11px;color:#aaa;background:#F5F5F5;border:1px solid #E0E0E0;border-radius:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap;" title="这首诗背完时还未加入日期记录功能，故无日期">日期未记录</span>`;
+          const dueBadge=(due&&due.overdue>=0)?`<span class="poem-due-badge" title="遗忘曲线：第 ${due.count+1} 次（间隔 ${EB_INTERVALS[due.count]} 天）已到期${due.overdue>0?'，超期 '+due.overdue+' 天':''}，今天该复习这首">🔔 该复习了${due.overdue>0?'·超'+due.overdue+'天':''}</span>`:'';
           const revCount=((state.poemReviews||{})[st+'_'+i]||{}).count||0;
           const rToday=reviewDoneToday(st,i);
-          html+=`<div class="task-item done poem-review-item">
+          html+=`<div class="task-item done poem-review-item${(due&&due.overdue>=0)?' due':''}">
             <div class="task-checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
             ${POEM_IMAGES[poem]?`<img class="poem-thumb" src="${POEM_IMG_BASE}${POEM_IMAGES[poem]}" loading="lazy" onclick="event.stopPropagation();togglePoemDetail('_r${st}_${i}')" title="点击查看配图和全文">`:''}
             <div class="task-name" style="cursor:pointer;" onclick="togglePoemDetail('_r${st}_${i}')" title="点击展开全文和释义复习">${poem}</div>
+            ${dueBadge}
             ${poemDateHtml}
             <button class="poem-review-btn${rToday?' done':''}" onclick="event.stopPropagation();togglePoemDetail('_r${st}_${i}')" title="复习这首诗：展开全文背出来，再点「复习成功」得20积分（每天每首限1次）${revCount?'，已累计复习'+revCount+'次':''}">🔄 ${rToday?'已复习':'复习'}</button>
             <button class="poem-del-btn" onclick="deletePoem(${st},${i})" title="删除这首（不算会背）">🗑</button>
           </div>${renderPoemDetail(poem,'_r'+st+'_'+i,true)}`;
-        }
       });
     }
     card.innerHTML=html;
